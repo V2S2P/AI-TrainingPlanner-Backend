@@ -1,0 +1,81 @@
+@url = http://localhost:7070/api/v1
+@admin_user_name = Admin
+@admin_password = Admin123
+@user_user_name = User
+@user_password = User123
+
+### 1) Health check (no auth)
+GET {{url}}/auth/healthcheck
+
+> {%
+    client.test("Health check works", function () {
+        client.assert(response.status === 200, "Health check failed");
+    });
+%}
+
+### 2) Populate database (POST; ANYONE)
+POST {{url}}/auth/populate
+
+> {%
+    client.test("Populate succeeded (idempotent)", function () {
+        client.assert([200, 201, 204].includes(response.status), "Population failed");
+    });
+%}
+
+### 3) Login as seeded ADMIN (from Populator)
+POST {{url}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "{{admin_user_name}}",
+  "password": "{{admin_password}}"
+}
+
+> {%
+    try {
+        if (response.status === 200 && response.body.token) {
+            client.global.set("jwt_token", response.body.token);
+            client.test("Admin login succeeded", () => {
+            });
+        } else {
+            console.log("Response body:", response.body);
+            client.test("Admin login failed", () => {
+                throw new Error("No token found");
+            });
+        }
+    } catch (e) {
+        console.log("Error:", e);
+        client.test("Login script error", () => {
+            throw e;
+        });
+    }
+%}
+
+### Login as seeded USER (from Populator)
+POST {{url}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "{{user_user_name}}",
+  "password": "{{user_password}}"
+}
+
+> {%
+    try {
+        if (response.status === 200 && response.body.token) {
+            client.global.set("user_jwt_token", response.body.token);
+            client.test("User login succeeded", () => {
+            });
+        } else {
+            console.log("Response body:", response.body);
+            client.test("User login failed", () => {
+                throw new Error("No token found");
+            });
+        }
+    } catch (e) {
+        console.log("Error:", e);
+        client.test("Login script error", () => {
+            throw e;
+        });
+    }
+%}
